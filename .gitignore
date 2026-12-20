@@ -1,0 +1,9 @@
+build/
+logs/
+*.preset
+*.exe
+*.pdb
+*.res
+*.obj
+*.log
+*.dmp
