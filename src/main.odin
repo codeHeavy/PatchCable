@@ -17,18 +17,24 @@ main :: proc() {
 	defer virtual.arena_destroy(&perm_arena)
 	perm_alloc := virtual.arena_allocator(&perm_arena)
 
-	exe_dir := filepath.dir(os.args[0])
-	if len(exe_dir) == 0 {
-		exe_dir = "."
+	app_dir: string
+	when ODIN_DEBUG {
+		app_dir = filepath.dir(os.args[0])
+		if len(app_dir) == 0 {
+			app_dir = "."
+		}
+	} else {
+		app_dir = plat.get_app_data_dir("PatchCable", perm_alloc)
 	}
-	logs_dir, _    := filepath.join({exe_dir, "logs"}, perm_alloc)
+	logs_dir, _    := filepath.join({app_dir, "logs"}, perm_alloc)
 	log_path, _    := filepath.join({logs_dir, "patchcable.log"}, perm_alloc)
-	preset_path, _ := filepath.join({exe_dir, "patchcable.preset"}, perm_alloc)
+	preset_path, _ := filepath.join({app_dir, "patchcable.preset"}, perm_alloc)
+	_ = os.make_directory(app_dir)
 	_ = os.make_directory(logs_dir)
 
 	plat.log_init(log_path)
 	defer plat.log_shutdown()
-	win32_plat.win32_install_crash_handler()
+	win32_plat.win32_install_crash_handler(logs_dir)
 
 	sb         := new(core.Switchboard, perm_alloc)
 	engine     := new(core.Audio_Engine, perm_alloc)

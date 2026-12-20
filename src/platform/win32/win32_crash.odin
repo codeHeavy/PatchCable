@@ -146,9 +146,15 @@ write_minidump :: proc(path: string, info: ^EXCEPTION_POINTERS) {
 }
 
 @(private="file")
+g_crash_logs_dir:     [256]u8
+@(private="file")
+g_crash_logs_dir_len: int
+
+@(private="file")
 unhandled_exception_filter :: proc "system" (info: ^EXCEPTION_POINTERS) -> win32.LONG {
 	context = runtime.default_context()
-	_ = os.make_directory("logs")
+	logs_dir := g_crash_logs_dir_len > 0 ? plat.buf_to_str(g_crash_logs_dir[:], g_crash_logs_dir_len) : "logs"
+	_ = os.make_directory(logs_dir)
 
 	now := time.now()
 	y, mon, d := time.date(now)
@@ -171,8 +177,8 @@ unhandled_exception_filter :: proc "system" (info: ^EXCEPTION_POINTERS) -> win32
 	tail_len := plat.log_copy_recent_tail(tail_buf[:])
 	tail_str := string(tail_buf[:tail_len])
 
-	txt_path := fmt.tprintf("logs/crash_%04d%02d%02d_%02d%02d%02d.txt", y, int(mon), d, h, m, s)
-	dmp_path := fmt.tprintf("logs/crash_%04d%02d%02d_%02d%02d%02d.dmp", y, int(mon), d, h, m, s)
+	txt_path := fmt.tprintf("%s\\crash_%04d%02d%02d_%02d%02d%02d.txt", logs_dir, y, int(mon), d, h, m, s)
+	dmp_path := fmt.tprintf("%s\\crash_%04d%02d%02d_%02d%02d%02d.dmp", logs_dir, y, int(mon), d, h, m, s)
 
 	report := format_crash_report(code, addr, rip, rsp, rbp, tail_str, context.temp_allocator)
 	_ = os.write_entire_file(txt_path, transmute([]u8)report)
@@ -182,7 +188,8 @@ unhandled_exception_filter :: proc "system" (info: ^EXCEPTION_POINTERS) -> win32
 	return EXCEPTION_EXECUTE_HANDLER
 }
 
-win32_install_crash_handler :: proc() {
+win32_install_crash_handler :: proc(logs_dir: string = "logs") {
+	g_crash_logs_dir_len = plat.copy_str_to_buf(g_crash_logs_dir[:], logs_dir)
 	SetUnhandledExceptionFilter(unhandled_exception_filter)
 	plat.log_info("Win32 unhandled exception & minidump crash handler installed")
 }

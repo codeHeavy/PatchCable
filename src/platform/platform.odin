@@ -1,5 +1,8 @@
 package platform
 
+import "core:os"
+import "core:path/filepath"
+
 MAX_NAME_LEN      :: 128
 MAX_ID_LEN        :: 256
 MAX_ENDPOINTS     :: 64
@@ -97,4 +100,23 @@ copy_str_to_buf :: proc(dst: []u8, src: string) -> int {
 buf_to_str :: proc(buf: []u8, length: int) -> string {
 	n := clamp(length, 0, len(buf))
 	return string(buf[:n])
+}
+
+get_app_data_dir :: proc(app_name: string = "PatchCable", allocator := context.allocator) -> string {
+	when ODIN_OS == .Windows {
+		if base, ok := os.lookup_env("LOCALAPPDATA", context.temp_allocator); ok && len(base) > 0 {
+			dir, _ := filepath.join({base, app_name}, allocator)
+			return dir
+		}
+	} else {
+		if xdg, ok := os.lookup_env("XDG_DATA_HOME", context.temp_allocator); ok && len(xdg) > 0 {
+			dir, _ := filepath.join({xdg, app_name}, allocator)
+			return dir
+		}
+		if home, ok := os.lookup_env("HOME", context.temp_allocator); ok && len(home) > 0 {
+			dir, _ := filepath.join({home, ".local", "share", app_name}, allocator)
+			return dir
+		}
+	}
+	return "."
 }
