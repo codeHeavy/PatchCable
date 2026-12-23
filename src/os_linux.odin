@@ -16,3 +16,6 @@ window_minimize_to_tray :: sdl_plat.sdl_window_minimize_to_tray
 
 // The system keeps crash dumps itself.
 install_crash_handler :: proc(logs_dir: string) {}
+
+// SDL keeps showing the last frame.
+SKIPS_UNCHANGED_FRAMES :: true

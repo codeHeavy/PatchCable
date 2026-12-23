@@ -13,3 +13,6 @@ window_poll_input       :: win32_plat.win32_window_poll_input
 window_framebuffer      :: win32_plat.win32_window_framebuffer
 window_present          :: win32_plat.win32_window_present
 window_minimize_to_tray :: win32_plat.win32_window_minimize_to_tray
+
+// The window only shows what is drawn on it again each frame.
+SKIPS_UNCHANGED_FRAMES :: false

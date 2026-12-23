@@ -4,6 +4,7 @@ import "core:fmt"
 import "core:os"
 import "core:path/filepath"
 import "core:time"
+import "core:mem"
 import "core:mem/virtual"
 import plat "platform"
 import core "core"
@@ -71,6 +72,7 @@ main :: proc() {
 	}
 
 	last_refresh := time.now()
+	drawn := new(Drawn_State, perm_alloc)
 
 	for win_window.running {
 		free_all(context.temp_allocator)
@@ -87,8 +89,11 @@ main :: proc() {
 		}
 
 		if !win_window.in_tray {
-			fb := window_framebuffer(win_window)
-			action := core.ui_update_and_render(ui, sb, &fb, &input)
+			action := core.UI_Action.None
+			if !SKIPS_UNCHANGED_FRAMES || needs_drawing(drawn, ui, sb, input, win_window.width, win_window.height) {
+				fb := window_framebuffer(win_window)
+				action = core.ui_update_and_render(ui, sb, &fb, &input)
+			}
 
 			#partial switch action {
 			case .Refresh_Devices:
@@ -140,4 +145,28 @@ main :: proc() {
 			time.sleep(target - elapsed)
 		}
 	}
+}
+
+// What the last frame was drawn from.
+Drawn_State :: struct {
+	ui:            core.UI_State,
+	sb:            core.Switchboard,
+	input:         plat.Input_State,
+	width, height: i32,
+	time:          time.Tick,
+}
+
+// Drawing costs far more than everything else the app does, so a frame that would look the same is skipped. The user's
+// actions show at once. Other changes, mostly the level meters, show at most 30 times per second.
+needs_drawing :: proc(drawn: ^Drawn_State, ui: ^core.UI_State, sb: ^core.Switchboard, input: plat.Input_State, width, height: i32) -> bool {
+	METER_INTERVAL :: 30 * time.Millisecond
+
+	is_same := input == drawn.input && width == drawn.width && height == drawn.height &&
+	           mem.compare_ptrs(ui, &drawn.ui, size_of(ui^)) == 0
+	if is_same && (time.tick_since(drawn.time) < METER_INTERVAL || mem.compare_ptrs(sb, &drawn.sb, size_of(sb^)) == 0) {
+		return false
+	}
+	// Taken before drawing, which can change the UI state again and then needs another frame.
+	drawn^ = {ui^, sb^, input, width, height, time.tick_now()}
+	return true
 }
