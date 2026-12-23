@@ -111,6 +111,11 @@ get_app_data_dir :: proc(app_name: string = "PatchCable", allocator := context.a
 			dir, _ := filepath.join({base, app_name}, allocator)
 			return dir
 		}
+	} else when ODIN_OS == .Darwin {
+		if home, ok := os.lookup_env("HOME", context.temp_allocator); ok && len(home) > 0 {
+			dir, _ := filepath.join({home, "Library", "Application Support", app_name}, allocator)
+			return dir
+		}
 	} else {
 		if xdg, ok := os.lookup_env("XDG_DATA_HOME", context.temp_allocator); ok && len(xdg) > 0 {
 			dir, _ := filepath.join({xdg, app_name}, allocator)

@@ -6,7 +6,6 @@ import "core:path/filepath"
 import "core:time"
 import "core:mem/virtual"
 import plat "platform"
-import win32_plat "platform/win32"
 import core "core"
 
 main :: proc() {
@@ -29,31 +28,31 @@ main :: proc() {
 	logs_dir, _    := filepath.join({app_dir, "logs"}, perm_alloc)
 	log_path, _    := filepath.join({logs_dir, "patchcable.log"}, perm_alloc)
 	preset_path, _ := filepath.join({app_dir, "patchcable.preset"}, perm_alloc)
-	_ = os.make_directory(app_dir)
+	_ = os.make_directory_all(app_dir)
 	_ = os.make_directory(logs_dir)
 
 	plat.log_init(log_path)
 	defer plat.log_shutdown()
-	win32_plat.win32_install_crash_handler(logs_dir)
+	install_crash_handler(logs_dir)
 
 	sb         := new(core.Switchboard, perm_alloc)
 	engine     := new(core.Audio_Engine, perm_alloc)
 	ui         := new(core.UI_State, perm_alloc)
-	win_audio  := new(win32_plat.Win32_Audio_State, perm_alloc)
-	win_window := new(win32_plat.Win32_Window, perm_alloc)
+	win_audio  := new(OS_Audio_State, perm_alloc)
+	win_window := new(OS_Window, perm_alloc)
 
-	backend := win32_plat.make_win32_audio_backend(win_audio)
+	backend := make_audio_backend(win_audio)
 	if !backend.init(backend.ctx) {
-		plat.log_error("Failed to initialize Win32 WASAPI audio backend")
+		plat.log_error("Failed to initialize audio backend")
 		return
 	}
 	defer backend.shutdown(backend.ctx)
 
-	if !win32_plat.win32_window_create(win_window, "PatchCable", 1180, 720) {
-		plat.log_error("Failed to create Win32 window")
+	if !window_create(win_window, "PatchCable", 1180, 720) {
+		plat.log_error("Failed to create window")
 		return
 	}
-	defer win32_plat.win32_window_destroy(win_window)
+	defer window_destroy(win_window)
 
 	core.switchboard_init(sb)
 	core.sync_from_platform(sb, &backend)
@@ -76,7 +75,7 @@ main :: proc() {
 		free_all(context.temp_allocator)
 		frame_start := time.now()
 
-		input := win32_plat.win32_window_poll_input(win_window)
+		input := window_poll_input(win_window)
 		if !win_window.running {
 			break
 		}
@@ -87,7 +86,7 @@ main :: proc() {
 		}
 
 		if !win_window.in_tray {
-			fb := win32_plat.win32_window_framebuffer(win_window)
+			fb := window_framebuffer(win_window)
 			action := core.ui_update_and_render(ui, sb, &fb, &input)
 
 			#partial switch action {
@@ -126,10 +125,10 @@ main :: proc() {
 				plat.log_info("Cleared all cables")
 
 			case .Minimize_To_Tray:
-				win32_plat.win32_window_minimize_to_tray(win_window)
+				window_minimize_to_tray(win_window)
 			}
 
-			win32_plat.win32_window_present(win_window)
+			window_present(win_window)
 		}
 
 		core.engine_sync(engine)
