@@ -1,6 +1,7 @@
 package sdl_platform
 
 import "core:image/png"
+import "core:slice"
 import "core:strings"
 import sdl "vendor:sdl3"
 import plat "../"
@@ -23,6 +24,9 @@ Sdl_Window :: struct {
 	width:    i32,
 	height:   i32,
 	pixels:   []u32,
+	// What the screen shows now. Sending a frame costs far more than drawing it, so the same frame is not sent again.
+	shown:    []u32,
+	is_stale: bool,
 
 	input:    plat.Input_State,
 }
@@ -99,6 +103,7 @@ sdl_window_destroy :: proc(w: ^Sdl_Window) {
 	sdl.DestroyWindow(w.window)
 	sdl.Quit()
 	delete(w.pixels)
+	delete(w.shown)
 	w^ = {}
 }
 
@@ -109,9 +114,12 @@ resize :: proc(w: ^Sdl_Window) {
 		return
 	}
 	delete(w.pixels)
+	delete(w.shown)
 	w.width = width
 	w.height = height
 	w.pixels = make([]u32, int(width) * int(height))
+	w.shown = make([]u32, len(w.pixels))
+	w.is_stale = true
 	sdl.DestroyTexture(w.texture)
 	w.texture = sdl.CreateTexture(w.renderer, .XRGB8888, .STREAMING, width, height)
 }
@@ -197,6 +205,9 @@ sdl_window_poll_input :: proc(w: ^Sdl_Window) -> plat.Input_State {
 		case .WINDOW_RESIZED:
 			resize(w)
 
+		case .WINDOW_EXPOSED, .WINDOW_PIXEL_SIZE_CHANGED, .RENDER_TARGETS_RESET:
+			w.is_stale = true
+
 		case .MOUSE_MOTION:
 			w.input.mouse_x = i32(event.motion.x)
 			w.input.mouse_y = i32(event.motion.y)
@@ -250,6 +261,15 @@ sdl_window_present :: proc(w: ^Sdl_Window) {
 	if w.in_tray || w.texture == nil || len(w.pixels) == 0 {
 		return
 	}
+	if sdl.GetWindowFlags(w.window) & {.MINIMIZED, .OCCLUDED} != {} {
+		w.is_stale = true
+		return
+	}
+	if !w.is_stale && slice.equal(w.pixels, w.shown) {
+		return
+	}
+	copy(w.shown, w.pixels)
+	w.is_stale = false
 	// Sharp on screens that show each pixel as 2x2, and smooth at sizes in between.
 	density := sdl.GetWindowPixelDensity(w.window)
 	sdl.SetTextureScaleMode(w.texture, density == f32(int(density)) ? .NEAREST : .LINEAR)
