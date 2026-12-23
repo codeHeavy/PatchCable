@@ -60,9 +60,12 @@ Audio_Backend :: struct {
 	open_process_loopback: proc(ctx: rawptr, pid: u32, cb: Audio_Capture_Proc, user_data: rawptr) -> Stream_Handle,
 	open_render_device:    proc(ctx: rawptr, device_id: string, cb: Audio_Render_Proc, user_data: rawptr) -> Stream_Handle,
 	close_stream:          proc(ctx: rawptr, handle: Stream_Handle),
+	// The sample rate is 0 if the stream has stopped working and has to be opened again.
 	get_stream_format:     proc(ctx: rawptr, handle: Stream_Handle) -> Audio_Format,
 
 	set_app_default_output: proc(ctx: rawptr, pid: u32, device_id: string) -> bool,
+	// Undoes set_app_default_output.
+	reset_app_default_output: proc(ctx: rawptr, pid: u32) -> bool,
 }
 
 Frame_Buffer :: struct {
