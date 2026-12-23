@@ -17,7 +17,8 @@ main :: proc() {
 	perm_alloc := virtual.arena_allocator(&perm_arena)
 
 	app_dir: string
-	when ODIN_DEBUG {
+	// On macOS the program is inside an app bundle, which must not change after it is signed.
+	when ODIN_DEBUG && ODIN_OS != .Darwin {
 		app_dir = filepath.dir(os.args[0])
 		if len(app_dir) == 0 {
 			app_dir = "."

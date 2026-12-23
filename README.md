@@ -12,6 +12,7 @@ A lightweight wired audio patchbay built in Odin. Plug cables between hardware i
 ## Supported Platforms
 
 - Windows 10 and Windows 11.
+- macOS 14.4 and later.
 - Linux with PipeWire 0.3.65 or later and a session manager such as WirePlumber, which most desktops have.
 
 ## Controls
@@ -42,6 +43,21 @@ build.bat run          # Build and run debug
 build.bat run-release  # Build and run release
 build.bat test         # Run all tests (tests\platform, tests\core, tests\win32)
 ```
+
+### macOS
+
+Requires [Odin](https://odin-lang.org/), Xcode's command line tools, and [SDL 3](https://libsdl.org/) (`brew install odin sdl3`).
+
+```sh
+./build.sh              # Debug build   -> build/debug/PatchCable.app
+./build.sh release      # Release build -> build/release/PatchCable.app
+./build.sh run          # Build and run debug
+./build.sh run-release  # Build and run release
+./build.sh test         # Run the platform and core tests
+./build.sh test-macos   # Run Core Audio smoke tests
+```
+
+macOS asks for permission the first time you plug in an app or a microphone. If you refuse, the cable stays silent. You can change this later in System Settings, under Privacy & Security.
 
 ### Linux
 
